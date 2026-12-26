@@ -42,5 +42,13 @@
   },
   "devDependencies": {
     "esbuild": "^0.28.2"
+  },
+  "overrides": {
+    "@agent-analytics/shared-ui": {
+      "astro": "7.4.7"
+    },
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.0"
   }
 }
