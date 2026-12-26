@@ -485,10 +485,23 @@ class AgentAnalyticsBackendTests(unittest.TestCase):
 
             self.assertFalse(status['auth']['connected'])
             self.assertEqual(status['auth']['status'], 'signed_out')
-            self.assertEqual(status['auth']['lastError'], 'Unauthorized')
+            self.assertEqual(status['auth']['lastError'], plugin_api.PROJECT_LIST_ERROR)
             saved = json.loads(state_path.read_text())
             self.assertIsNone(saved['auth']['accessToken'])
             self.assertEqual(saved['auth']['status'], 'signed_out')
+            self.assertEqual(saved['auth']['lastError'], plugin_api.PROJECT_LIST_ERROR)
+
+    def test_get_status_hides_persisted_upstream_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = pathlib.Path(tmp) / 'state.json'
+            state_path.write_text(json.dumps({
+                'auth': {'status': 'signed_out', 'lastError': 'Internal upstream details'},
+            }))
+            backend = FakeBackend(state_path=state_path, responses=[])
+
+            status = backend.get_status()
+
+            self.assertEqual(status['auth']['lastError'], plugin_api.PROJECT_LIST_ERROR)
 
     def test_legacy_auth_callback_returns_html_response(self):
         class StubBackend:

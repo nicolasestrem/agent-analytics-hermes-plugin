@@ -40,6 +40,7 @@ PLUGIN_ID = 'agent-analytics'
 PLUGIN_STATE_FILE = 'agent-analytics-hermes-plugin.json'
 DEFAULT_BASE_URL = 'https://api.agentanalytics.sh'
 DEFAULT_SCOPES = ['account:read', 'projects:read', 'analytics:read']
+PROJECT_LIST_ERROR = 'Could not load projects. Connect to Agent Analytics again.'
 
 router = APIRouter()
 
@@ -130,14 +131,19 @@ class AgentAnalyticsBackend:
 
     def _normalize_status(self, state: Dict[str, Any], projects: Optional[list] = None) -> Dict[str, Any]:
         auth = state['auth']
+        status = auth.get('status') or 'signed_out'
+        last_error = auth.get('lastError')
+        if status == 'signed_out' and last_error:
+            # Older versions stored the upstream exception message in signed-out state.
+            last_error = PROJECT_LIST_ERROR
         return {
             'auth': {
-                'status': auth.get('status') or 'signed_out',
+                'status': status,
                 'connected': bool(auth.get('accessToken')),
                 'accountSummary': auth.get('accountSummary'),
                 'tier': auth.get('tier'),
                 'pendingAuthRequest': auth.get('pendingAuthRequest'),
-                'lastError': auth.get('lastError'),
+                'lastError': last_error,
             },
             'selectedProject': state.get('selectedProject'),
             'projects': projects or [],
@@ -155,10 +161,9 @@ class AgentAnalyticsBackend:
         if state['auth'].get('accessToken'):
             try:
                 projects = self._list_projects(state)
-            except RuntimeError as exc:
-                last_error = str(exc)
+            except RuntimeError:
                 state['auth'] = _empty_state()['auth']
-                state['auth']['lastError'] = last_error
+                state['auth']['lastError'] = PROJECT_LIST_ERROR
                 self.save_state(state)
         return self._normalize_status(state, projects)
 
